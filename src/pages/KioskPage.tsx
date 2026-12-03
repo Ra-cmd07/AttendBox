@@ -89,6 +89,7 @@ export default function KioskPage() {
   const [kioskInfo,   setKioskInfo]   = useState({ name: 'Main Entrance', gate: 'Gate 1' });
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [cameraReady, setCameraReady] = useState(false);
+  const [autoListenersActive, setAutoListenersActive] = useState(false);
 
   // ── Password Lock State ──────────────────────────────────────────────
   const [isLocked, setIsLocked] = useState(true);
@@ -199,6 +200,110 @@ export default function KioskPage() {
     }).catch(() => {});
   }, []);
 
+  // ── AUTO-START RFID & QR LISTENERS WHEN UNLOCKED ───────────────────
+  // This makes RFID and QR work automatically without button clicks
+  useEffect(() => {
+    if (isLocked || autoListenersActive) return;
+    
+    console.log('🚀 AUTO-START: Kiosk unlocked, activating RFID and QR auto-listeners...');
+    
+    // Start RFID WiFi polling (auto-approve)
+    console.log('💳 Starting RFID auto-polling...');
+    startRFIDPolling();
+    
+    // Start QR camera scanning (auto-approve)
+    console.log('📷 Starting QR auto-scanning...');
+    setMethod('QR'); // Set method to QR for keyboard listener
+    setScanState('scanning');
+    
+    // Start QR code detection loop
+    scanIntervalRef.current = setInterval(() => {
+      if (!webcamRef.current) return;
+      const video = webcamRef.current.video;
+      if (!video || video.readyState !== 4) return;
+
+      const canvas = document.createElement('canvas');
+      canvas.width  = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.drawImage(video, 0, 0);
+      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const code = jsQR(imageData.data, imageData.width, imageData.height);
+
+      if (code?.data) {
+        clearInterval(scanIntervalRef.current!);
+        scanIntervalRef.current = null;
+        console.log('🎯 QR Code detected via auto-scan!');
+        console.log('📋 Raw QR data:', code.data);
+        
+        // Extract LRN from QR code
+        let lrnToSubmit = null;
+        
+        // Try to parse as JSON
+        try {
+          const payload = JSON.parse(code.data);
+          lrnToSubmit = payload.lrn || payload.LRN || payload.student_lrn;
+          if (lrnToSubmit) {
+            console.log('✅ Extracted LRN from JSON:', lrnToSubmit);
+          }
+        } catch (parseError) {
+          console.log('⚠️ Not valid JSON, trying other methods...');
+        }
+        
+        // Try regex to find LRN pattern
+        if (!lrnToSubmit) {
+          const lrnMatch = code.data.match(/\b\d{9,12}\b/);
+          if (lrnMatch) {
+            lrnToSubmit = lrnMatch[0];
+            console.log('✅ Extracted LRN via regex:', lrnToSubmit);
+          }
+        }
+        
+        // Use raw data as fallback
+        if (!lrnToSubmit) {
+          lrnToSubmit = code.data.trim();
+          console.log('📝 Using raw QR data as LRN:', lrnToSubmit);
+        }
+        
+        if (!lrnToSubmit) {
+          console.error('❌ Failed to extract LRN from QR code!');
+          // Restart QR scanning after error
+          setTimeout(() => {
+            if (!isLocked && !scanIntervalRef.current) {
+              console.log('🔄 Restarting QR auto-scan after error...');
+              scanIntervalRef.current = setInterval(() => {
+                // QR scan loop will restart
+              }, 250);
+            }
+          }, 2000);
+          return;
+        }
+        
+        setIdentifier(lrnToSubmit);
+        setScanState('processing');
+        
+        // Auto-submit (auto-approve)
+        console.log('⚡ AUTO-APPROVING QR attendance...');
+        handleConfirm(lrnToSubmit);
+      }
+    }, 250);
+    
+    setAutoListenersActive(true);
+    console.log('✅ AUTO-START: RFID and QR auto-listeners activated!');
+    
+    // Cleanup on lock or unmount
+    return () => {
+      console.log('🛑 Stopping RFID and QR auto-listeners...');
+      stopRFIDPolling();
+      if (scanIntervalRef.current) {
+        clearInterval(scanIntervalRef.current);
+        scanIntervalRef.current = null;
+      }
+      setAutoListenersActive(false);
+    };
+  }, [isLocked, autoListenersActive, handleConfirm]);
+
   // Auto-reset after success/error
   useEffect(() => {
     if (scanState === 'success' || scanState === 'error') {
@@ -223,6 +328,70 @@ export default function KioskPage() {
     setCountdown(0);
     stopBLEPolling();
     stopRFIDPolling();
+    
+    // Restart auto-listeners after reset (for RFID/QR only)
+    if (!isLocked && autoListenersActive) {
+      console.log('🔄 Restarting RFID and QR auto-listeners after reset...');
+      
+      // Restart RFID polling
+      setTimeout(() => {
+        if (!isLocked) {
+          console.log('💳 Restarting RFID auto-polling...');
+          startRFIDPolling();
+        }
+      }, 500);
+      
+      // Restart QR scanning
+      setTimeout(() => {
+        if (!isLocked && !scanIntervalRef.current) {
+          console.log('📷 Restarting QR auto-scanning...');
+          setMethod('QR');
+          setScanState('scanning');
+          
+          scanIntervalRef.current = setInterval(() => {
+            if (!webcamRef.current) return;
+            const video = webcamRef.current.video;
+            if (!video || video.readyState !== 4) return;
+
+            const canvas = document.createElement('canvas');
+            canvas.width  = video.videoWidth;
+            canvas.height = video.videoHeight;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return;
+            ctx.drawImage(video, 0, 0);
+            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const code = jsQR(imageData.data, imageData.width, imageData.height);
+
+            if (code?.data) {
+              clearInterval(scanIntervalRef.current!);
+              scanIntervalRef.current = null;
+              console.log('🎯 QR Code detected!');
+              
+              let lrnToSubmit = null;
+              try {
+                const payload = JSON.parse(code.data);
+                lrnToSubmit = payload.lrn || payload.LRN || payload.student_lrn;
+              } catch {}
+              
+              if (!lrnToSubmit) {
+                const lrnMatch = code.data.match(/\b\d{9,12}\b/);
+                if (lrnMatch) lrnToSubmit = lrnMatch[0];
+              }
+              
+              if (!lrnToSubmit) {
+                lrnToSubmit = code.data.trim();
+              }
+              
+              if (lrnToSubmit) {
+                setIdentifier(lrnToSubmit);
+                setScanState('processing');
+                handleConfirm(lrnToSubmit);
+              }
+            }
+          }, 250);
+        }
+      }, 500);
+    }
   };
 
   // ── Stop RFID Polling ─────────────────────────────────────────────────
@@ -1082,18 +1251,6 @@ export default function KioskPage() {
                   boxShadow: '0 4px 12px rgba(0,0,0,0.4)',
                   maxWidth: '90%',
                 }}>
-                  {method === 'RFID' && (
-                    <>
-                      <CreditCard sx={{ fontSize: 28, color: theme.colors.primary.light }} />
-                      <Typography sx={{ 
-                        fontSize: '0.95rem',
-                        fontWeight: theme.typography.fontWeight.semibold,
-                        fontFamily: theme.typography.fontFamily.primary,
-                      }}>
-                        Tap your RFID card on the reader
-                      </Typography>
-                    </>
-                  )}
                   {method === 'QR' && (
                     <>
                       <QrCodeScanner sx={{ fontSize: 28, color: theme.colors.primary.light }} />
@@ -1102,7 +1259,7 @@ export default function KioskPage() {
                         fontWeight: theme.typography.fontWeight.semibold,
                         fontFamily: theme.typography.fontFamily.primary,
                       }}>
-                        Show your QR code to the camera
+                        Auto-scanning QR codes...
                       </Typography>
                     </>
                   )}
@@ -1152,7 +1309,6 @@ export default function KioskPage() {
                     fontWeight: theme.typography.fontWeight.bold,
                     fontFamily: theme.typography.fontFamily.primary,
                   }}>
-                    {method === 'RFID' && 'Scanning RFID card...'}
                     {method === 'QR' && 'Scanning QR code...'}
                     {method === 'BLE' && 'Detecting BLE device...'}
                   </Typography>
@@ -1266,7 +1422,7 @@ export default function KioskPage() {
         {/* End of Left Panel - Camera */}
 
         {/* ═══════════════════════════════════════════════════════════ */}
-        {/* RIGHT SIDEBAR - Method Selection (Always visible) */}
+        {/* RIGHT SIDEBAR - BLE Button Only (RFID/QR are automatic) */}
         {/* ═══════════════════════════════════════════════════════════ */}
         <Box sx={{
           width: { xs: '100%', md: '200px' }, // Narrower sidebar: 200px instead of 280px
@@ -1278,132 +1434,96 @@ export default function KioskPage() {
           borderLeft: { xs: 'none', md: `2px solid ${theme.colors.neutral[600]}` },
           borderTop: { xs: `2px solid ${theme.colors.neutral[600]}`, md: 'none' },
           overflowY: 'auto',
+          gap: 2,
         }}>
+          {/* Status Indicator */}
+          <Box sx={{
+            bgcolor: theme.colors.neutral[800],
+            borderRadius: theme.borderRadius.md,
+            p: 2,
+            border: `2px solid ${theme.colors.primary.main}`,
+          }}>
+            <Typography sx={{
+              fontSize: '0.85rem',
+              fontFamily: theme.typography.fontFamily.primary,
+              fontWeight: theme.typography.fontWeight.semibold,
+              color: theme.colors.primary.light,
+              mb: 1,
+              textAlign: 'center',
+            }}>
+              🔄 Auto-Scanning Active
+            </Typography>
+            <Typography sx={{
+              fontSize: '0.75rem',
+              fontFamily: theme.typography.fontFamily.primary,
+              color: theme.colors.neutral[300],
+              textAlign: 'center',
+              lineHeight: 1.4,
+            }}>
+              RFID and QR codes are automatically detected. No need to press anything!
+            </Typography>
+          </Box>
+
+          <Divider sx={{ bgcolor: theme.colors.neutral[600] }} />
+
           <Typography sx={{
-            fontSize: { xs: '0.9rem', md: '1rem' }, // Smaller font
+            fontSize: '0.9rem',
             fontFamily: theme.typography.fontFamily.display,
             fontWeight: theme.typography.fontWeight.semibold,
             color: '#fff',
-            mb: 2, // Less margin
             textAlign: 'center',
           }}>
-            Select your attendance method
+            Or scan with BLE:
           </Typography>
 
-          {/* Method Buttons - Vertical Stack */}
-          <Box sx={{ 
-            display: 'flex', 
-            flexDirection: 'column',
-            gap: 1.5, // Less gap between buttons
-          }}>
-            {/* RFID Card Button */}
-            <Button
-              onClick={() => { 
-                console.log('🔘 RFID button clicked');
-                setMethod('RFID'); 
-                startScanning('RFID'); 
-              }}
-              sx={{
-                py: 2, // Less padding
-                bgcolor: method === 'RFID' ? theme.colors.primary.light : theme.colors.neutral[600],
-                color: method === 'RFID' ? '#fff' : theme.colors.neutral[200],
-                border: method === 'RFID' ? `3px solid ${theme.colors.primary.main}` : `2px solid ${theme.colors.neutral[500]}`,
-                borderRadius: theme.borderRadius.md,
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 0.5,
-                fontFamily: theme.typography.fontFamily.primary,
-                boxShadow: method === 'RFID' ? theme.shadows.elevation3 : theme.shadows.elevation1,
-                '&:hover': {
-                  bgcolor: method === 'RFID' ? theme.colors.primary[400] : theme.colors.neutral[500],
-                  transform: 'translateY(-2px)',
-                  boxShadow: theme.shadows.hoverLift,
-                },
-                transition: theme.transitions.button,
-              }}
-            >
-              <CreditCard sx={{ fontSize: 36 }} /> {/* Smaller icon */}
-              <Typography sx={{ 
-                fontSize: '0.9rem', // Smaller text
-                fontWeight: theme.typography.fontWeight.bold,
-                fontFamily: theme.typography.fontFamily.primary,
-              }}>
-                RFID card
-              </Typography>
-            </Button>
-
-            {/* QR Code Button */}
-            <Button
-              onClick={() => { 
-                console.log('🔘 QR button clicked');
-                setMethod('QR'); 
-                startScanning('QR'); 
-              }}
-              sx={{
-                py: 2,
-                bgcolor: method === 'QR' ? theme.colors.primary.light : theme.colors.neutral[600],
-                color: method === 'QR' ? '#fff' : theme.colors.neutral[200],
-                border: method === 'QR' ? `3px solid ${theme.colors.primary.main}` : `2px solid ${theme.colors.neutral[500]}`,
-                borderRadius: theme.borderRadius.md,
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 0.5,
-                fontFamily: theme.typography.fontFamily.primary,
-                boxShadow: method === 'QR' ? theme.shadows.elevation3 : theme.shadows.elevation1,
-                '&:hover': {
-                  bgcolor: method === 'QR' ? theme.colors.primary[400] : theme.colors.neutral[500],
-                  transform: 'translateY(-2px)',
-                  boxShadow: theme.shadows.hoverLift,
-                },
-                transition: theme.transitions.button,
-              }}
-            >
-              <QrCodeScanner sx={{ fontSize: 36 }} />
-              <Typography sx={{ 
-                fontSize: '0.9rem',
-                fontWeight: theme.typography.fontWeight.bold,
-                fontFamily: theme.typography.fontFamily.primary,
-              }}>
-                QR code
-              </Typography>
-            </Button>
-
-            {/* BLE Token Button */}
-            <Button
-              onClick={() => { 
-                console.log('🔘 BLE button clicked');
-                setMethod('BLE'); 
-                startScanning('BLE'); 
-              }}
-              sx={{
-                py: 2,
-                bgcolor: method === 'BLE' ? theme.colors.primary.light : theme.colors.neutral[600],
-                color: method === 'BLE' ? '#fff' : theme.colors.neutral[200],
-                border: method === 'BLE' ? `3px solid ${theme.colors.primary.main}` : `2px solid ${theme.colors.neutral[500]}`,
-                borderRadius: theme.borderRadius.md,
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 0.5,
-                fontFamily: theme.typography.fontFamily.primary,
-                boxShadow: method === 'BLE' ? theme.shadows.elevation3 : theme.shadows.elevation1,
-                '&:hover': {
-                  bgcolor: method === 'BLE' ? theme.colors.primary[400] : theme.colors.neutral[500],
-                  transform: 'translateY(-2px)',
-                  boxShadow: theme.shadows.hoverLift,
-                },
-                transition: theme.transitions.button,
-              }}
-            >
-              <Bluetooth sx={{ fontSize: 36 }} />
-              <Typography sx={{ 
-                fontSize: '0.9rem',
-                fontWeight: theme.typography.fontWeight.bold,
-                fontFamily: theme.typography.fontFamily.primary,
-              }}>
-                BLE token
-              </Typography>
-            </Button>
-          </Box>
+          {/* BLE Token Button - Now the only manual button */}
+          <Button
+            onClick={() => { 
+              console.log('🔘 BLE button clicked - Manual scan');
+              setMethod('BLE'); 
+              startScanning('BLE'); 
+            }}
+            disabled={scanState === 'scanning' || scanState === 'processing'}
+            sx={{
+              py: 3,
+              bgcolor: theme.colors.primary.light,
+              color: '#fff',
+              border: `3px solid ${theme.colors.primary.main}`,
+              borderRadius: theme.borderRadius.md,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 1,
+              fontFamily: theme.typography.fontFamily.primary,
+              boxShadow: theme.shadows.elevation3,
+              '&:hover': {
+                bgcolor: theme.colors.primary[400],
+                transform: 'translateY(-2px)',
+                boxShadow: theme.shadows.hoverLift,
+              },
+              '&:disabled': {
+                bgcolor: theme.colors.neutral[600],
+                color: theme.colors.neutral[400],
+                border: `2px solid ${theme.colors.neutral[500]}`,
+              },
+              transition: theme.transitions.button,
+            }}
+          >
+            <Bluetooth sx={{ fontSize: 42 }} />
+            <Typography sx={{ 
+              fontSize: '1rem',
+              fontWeight: theme.typography.fontWeight.bold,
+              fontFamily: theme.typography.fontFamily.primary,
+            }}>
+              Scan BLE Token
+            </Typography>
+            <Typography sx={{ 
+              fontSize: '0.75rem',
+              fontFamily: theme.typography.fontFamily.primary,
+              opacity: 0.9,
+            }}>
+              Click to scan
+            </Typography>
+          </Button>
         </Box>
         {/* End of Right Sidebar */}
 
