@@ -42,7 +42,7 @@ const NAV = [
   { id: 'kiosks',         label: 'Kiosks',           icon: <Router /> },
   { id: 'sms',            label: 'SMS Logs',         icon: <Sms /> },
   { id: 'reports',        label: 'Reports',          icon: <Assessment /> },
-  { id: 'location',       label: 'Live Map',         icon: <LocationOn /> },
+  { id: 'location',       label: 'Campus Map',       icon: <LocationOn /> },
   { id: 'announcements',  label: 'Announcements',    icon: <Campaign /> },
   { id: 'school-settings', label: 'School Settings', icon: <Settings /> },
 ];
@@ -1990,10 +1990,10 @@ export default function AdminDashboardPage() {
               <Box display="flex" justifyContent="space-between" alignItems="center" mb={2}>
                 <Box>
                   <Typography variant="h6" fontWeight={700}>
-                    🎯 Real-Time Location Tracking
+                    🎯 Last Known Location
                   </Typography>
                   <Typography variant="caption" color="text.secondary">
-                    BLE Trilateration: GPS-like accuracy using multiple ESP32 anchor boards
+                    BLE Proximity: Shows the last ESP32 Anchor scanner that detected a student
                   </Typography>
                 </Box>
               </Box>

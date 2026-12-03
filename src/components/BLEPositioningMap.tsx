@@ -544,7 +544,7 @@ export default function BLEPositioningMap({
           }}
         >
           <Typography variant="h6" color="text.secondary" gutterBottom>
-            📡 Trilateration Server Not Connected
+            📡 Beacon Server Not Connected
           </Typography>
           <Typography variant="body2" color="text.secondary" textAlign="center" maxWidth={600}>
             The BLE trilateration server is not responding. Make sure the trilateration server is running.

@@ -1326,10 +1326,10 @@ export default function ParentDashboardPage() {
                   <Box display="flex" justifyContent="space-between" alignItems="center" mb={2}>
                     <Box>
                       <Typography variant="h6" fontWeight={700} color="#1a1a1a">
-                        🎯 Real-Time Location Tracking
+                        🎯 Last Known Location
                       </Typography>
                       <Typography variant="caption" color="#666" sx={{ fontFamily: theme.typography.fontFamily.primary }}>
-                        BLE Location Tracking: Student location is detected via Bluetooth (BLE) beacons with trilateration technology for precise positioning
+                        BLE Proximity: Shows the last ESP32 Anchor scanner that detected a student
                       </Typography>
                     </Box>
                   </Box>
