@@ -387,9 +387,14 @@ export default function KioskPage() {
     stopBLEPolling();
     stopRFIDPolling();
     
-    // Restart auto-listeners after reset (for RFID/QR only)
-    if (!isLocked && autoListenersActive) {
+    // ═══════════════════════════════════════════════════════════════════
+    // RESTART QR and RFID auto-scanning after any completion
+    // ═══════════════════════════════════════════════════════════════════
+    if (!isLocked) {
       console.log('🔄 Restarting RFID and QR auto-listeners after reset...');
+      
+      // Reset the flag first so auto-start useEffect can run
+      setAutoListenersActive(false);
       
       // Restart RFID polling
       setTimeout(() => {
@@ -405,6 +410,7 @@ export default function KioskPage() {
           console.log('📷 Restarting QR auto-scanning...');
           setMethod('QR');
           setScanState('scanning');
+          setAutoListenersActive(true); // Mark as active again
           
           scanIntervalRef.current = setInterval(() => {
             if (!webcamRef.current) return;
@@ -540,7 +546,28 @@ export default function KioskPage() {
     console.log('🔵 Starting BLE single scan...');
     console.log('   Mode: One scan per button click (like QR/RFID)');
     
+    // ═══════════════════════════════════════════════════════════════════
+    // STEP 0: Stop QR and RFID auto-scanning while BLE is active
+    // ═══════════════════════════════════════════════════════════════════
+    console.log('🛑 STOPPING QR and RFID auto-scanning for BLE scan...');
+    
+    // Stop QR camera scanning
+    if (scanIntervalRef.current) {
+      clearInterval(scanIntervalRef.current);
+      scanIntervalRef.current = null;
+      console.log('   ⏹️  QR camera scanning stopped');
+    }
+    
+    // Stop RFID WiFi polling
+    stopRFIDPolling();
+    console.log('   ⏹️  RFID WiFi polling stopped');
+    
+    // Mark auto-listeners as inactive
+    setAutoListenersActive(false);
+    console.log('   ✅ Auto-listeners marked inactive (will restart after BLE)');
+    
     setScanState('scanning');
+    setMethod('BLE');
     
     // Step 1: Ensure camera is ready and capture photo FIRST (before scan)
     console.log('📸 Step 1: Capturing photo from webcam...');
