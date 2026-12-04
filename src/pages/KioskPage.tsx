@@ -619,9 +619,12 @@ export default function KioskPage() {
       console.log('📡 Step 2: Calling backend for BLE scan with photo...');
       
       // Step 2: Scan for BLE device AND send photo in same request
+      // Set custom timeout of 70 seconds (backend timeout is 60s + 10s buffer)
       const response = await api.post('/attendance/scan-ble', {
         kiosk_id: KIOSK_ID,
         photo_base64: b64, // Send photo with scan request
+      }, {
+        timeout: 70000, // 70 seconds
       });
       
       // Clear timeout on successful response
