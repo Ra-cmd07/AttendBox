@@ -381,7 +381,7 @@ export default function KioskPage() {
       }
       // Don't set autoListenersActive to false here - causes infinite loop
     };
-  }, [isLocked, autoListenersActive, method, startRFIDPolling]);
+  }, [isLocked, autoListenersActive, method]);
 
   // Auto-reset after success/error
   useEffect(() => {
