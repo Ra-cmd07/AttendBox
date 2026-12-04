@@ -893,10 +893,11 @@ export default function KioskPage() {
           // Stop WiFi polling if active (keyboard input takes priority)
           stopRFIDPolling();
           
-          // Try multiple methods to extract LRN
+          // Try multiple methods to extract LRN or RFID UID
           let identifierToSubmit = null;
+          let detectedMethod = method; // Default to current method
           
-          // Method 1: Try to parse as JSON
+          // Method 1: Try to parse as JSON (QR code)
           try {
             const parsed = JSON.parse(scannedData);
             console.log('✅ Successfully parsed JSON:', parsed);
@@ -904,17 +905,27 @@ export default function KioskPage() {
             identifierToSubmit = parsed.lrn || parsed.LRN || parsed.student_lrn;
             if (identifierToSubmit) {
               console.log('✅ Extracted LRN from JSON:', identifierToSubmit);
+              detectedMethod = 'QR';
             }
           } catch {
             console.log('⚠️ Not valid JSON, trying other methods...');
           }
           
-          // Method 2: Try regex to find LRN pattern (9-12 digits)
+          // Method 2: Try regex to find LRN or RFID pattern
           if (!identifierToSubmit) {
-            const lrnMatch = scannedData.match(/\b\d{9,12}\b/);
-            if (lrnMatch) {
-              identifierToSubmit = lrnMatch[0];
-              console.log('✅ Extracted LRN via regex:', identifierToSubmit);
+            const digitMatch = scannedData.match(/\b\d{9,12}\b/);
+            if (digitMatch) {
+              identifierToSubmit = digitMatch[0];
+              console.log('✅ Extracted identifier via regex:', identifierToSubmit);
+              
+              // Detect if it's RFID (10 digits) or LRN (12 digits)
+              if (identifierToSubmit.length === 10) {
+                detectedMethod = 'RFID';
+                console.log('🔍 Detected as RFID UID (10 digits)');
+              } else if (identifierToSubmit.length === 12) {
+                detectedMethod = 'QR';
+                console.log('🔍 Detected as LRN (12 digits)');
+              }
             }
           }
           
@@ -922,9 +933,20 @@ export default function KioskPage() {
           if (!identifierToSubmit) {
             identifierToSubmit = scannedData.toUpperCase().trim();
             console.log('📝 Using raw data as identifier:', identifierToSubmit);
+            // If raw data is 10 digits, assume RFID
+            if (/^\d{10}$/.test(identifierToSubmit)) {
+              detectedMethod = 'RFID';
+              console.log('🔍 Detected as RFID UID (10 digits, raw)');
+            }
           }
           
-          console.log(`📤 Submitting ${method} attendance (keyboard mode)`);
+          // Update method if we detected a different one
+          if (detectedMethod !== method) {
+            console.log(`🔄 Switching method from ${method} to ${detectedMethod}`);
+            setMethod(detectedMethod);
+          }
+          
+          console.log(`📤 Submitting ${detectedMethod} attendance (keyboard mode)`);
           setIdentifier(identifierToSubmit);
           handleConfirm(identifierToSubmit);
         }
