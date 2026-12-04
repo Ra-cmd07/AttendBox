@@ -1326,7 +1326,7 @@ export default function ParentDashboardPage() {
                   <Box display="flex" justifyContent="space-between" alignItems="center" mb={2}>
                     <Box>
                       <Typography variant="h6" fontWeight={700} color="#1a1a1a">
-                        🎯 Last Known Location
+                        🎯 BLE Proximity-Fence Monitoring
                       </Typography>
                       <Typography variant="caption" color="#666" sx={{ fontFamily: theme.typography.fontFamily.primary }}>
                         BLE Proximity: Shows the last ESP32 Anchor scanner that detected a student

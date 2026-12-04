@@ -1990,7 +1990,7 @@ export default function AdminDashboardPage() {
               <Box display="flex" justifyContent="space-between" alignItems="center" mb={2}>
                 <Box>
                   <Typography variant="h6" fontWeight={700}>
-                    🎯 Last Known Location
+                    🎯 BLE Proximity-Fence Monitoring
                   </Typography>
                   <Typography variant="caption" color="text.secondary">
                     BLE Proximity: Shows the last ESP32 Anchor scanner that detected a student
