@@ -1529,8 +1529,7 @@ export default function KioskPage() {
           <Button
             onClick={() => { 
               console.log('🔘 BLE button clicked - Manual scan');
-              setMethod('BLE'); 
-              startScanning('BLE'); 
+              startBLEScan(); 
             }}
             disabled={method === 'BLE' && (scanState === 'scanning' || scanState === 'processing')}
             sx={{
