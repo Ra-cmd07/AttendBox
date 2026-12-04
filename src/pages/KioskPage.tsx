@@ -1309,7 +1309,7 @@ export default function KioskPage() {
                     fontWeight: theme.typography.fontWeight.bold,
                     fontFamily: theme.typography.fontFamily.primary,
                   }}>
-                    {method === 'QR' && 'Scanning QR code...'}
+                    {method === 'QR' && 'Scanning QR code and RFID...'}
                     {method === 'BLE' && 'Detecting BLE device...'}
                   </Typography>
                 </Box>
@@ -1483,7 +1483,7 @@ export default function KioskPage() {
               setMethod('BLE'); 
               startScanning('BLE'); 
             }}
-            disabled={scanState === 'scanning' || scanState === 'processing'}
+            disabled={method === 'BLE' && (scanState === 'scanning' || scanState === 'processing')}
             sx={{
               py: 3,
               bgcolor: theme.colors.primary.light,
