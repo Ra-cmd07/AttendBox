@@ -18,8 +18,10 @@ import {
   Dialog,
   DialogTitle,
   DialogContent,
+  Button,
+  Checkbox,
 } from '@mui/material';
-import { Refresh, Photo, Person, Phone, Close } from '@mui/icons-material';
+import { Refresh, Photo, Person, Phone, Close, DeleteOutline, DeleteSweep } from '@mui/icons-material';
 import { io, Socket } from 'socket.io-client';
 import api from '../api/client';
 import theme from '../theme/professionalTheme';
@@ -61,6 +63,8 @@ export default function RecentAttendancePage() {
   const [error, setError] = useState<string | null>(null);
   const [socket, setSocket] = useState<Socket | null>(null);
   const [lastUpdate, setLastUpdate] = useState<Date | null>(null);
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [deleting, setDeleting] = useState(false);
   
   // Photo dialog state
   const [photoDialogOpen, setPhotoDialogOpen] = useState(false);
@@ -178,6 +182,73 @@ export default function RecentAttendancePage() {
     setSelectedPhoto(null);
   };
 
+  // Handle checkbox selection
+  const handleSelectRow = (id: number) => {
+    setSelectedIds(prev => 
+      prev.includes(id) 
+        ? prev.filter(selectedId => selectedId !== id)
+        : [...prev, id]
+    );
+  };
+
+  // Handle select all
+  const handleSelectAll = () => {
+    if (selectedIds.length === data.length) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(data.map(record => record.id));
+    }
+  };
+
+  // Delete all partial attendance
+  const handleDeleteAll = async () => {
+    if (!window.confirm('⚠️ Are you sure you want to delete ALL recent scan records? This cannot be undone.')) {
+      return;
+    }
+
+    try {
+      setDeleting(true);
+      const response = await api.delete('/attendance/partial/all');
+      console.log('✅ Deleted all records:', response.data);
+      alert(response.data.message || 'All records deleted successfully');
+      setSelectedIds([]);
+      await fetchAttendance(); // Refresh table
+    } catch (err: any) {
+      console.error('❌ Error deleting all records:', err);
+      alert(err.response?.data?.error || 'Failed to delete records');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  // Delete selected partial attendance
+  const handleDeleteSelected = async () => {
+    if (selectedIds.length === 0) {
+      alert('Please select at least one record to delete');
+      return;
+    }
+
+    if (!window.confirm(`⚠️ Are you sure you want to delete ${selectedIds.length} selected record(s)? This cannot be undone.`)) {
+      return;
+    }
+
+    try {
+      setDeleting(true);
+      const response = await api.delete('/attendance/partial/bulk', {
+        data: { ids: selectedIds }
+      });
+      console.log('✅ Deleted selected records:', response.data);
+      alert(response.data.message || `Deleted ${selectedIds.length} record(s) successfully`);
+      setSelectedIds([]);
+      await fetchAttendance(); // Refresh table
+    } catch (err: any) {
+      console.error('❌ Error deleting selected records:', err);
+      alert(err.response?.data?.error || 'Failed to delete selected records');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   return (
     <Box sx={{ p: { xs: 2, sm: 3 } }}>
       {/* Header */}
@@ -199,12 +270,33 @@ export default function RecentAttendancePage() {
             Last 7 days • Real-time updates via WebSocket
           </Typography>
         </Box>
-        <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', alignSelf: { xs: 'flex-end', sm: 'auto' } }}>
+        <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', alignSelf: { xs: 'flex-end', sm: 'auto' }, flexWrap: 'wrap' }}>
           {lastUpdate && (
             <Typography variant="caption" color="text.secondary" sx={{ display: { xs: 'none', sm: 'block' } }}>
               Updated: {lastUpdate.toLocaleTimeString()}
             </Typography>
           )}
+          <Button
+            variant="contained"
+            color="error"
+            size="small"
+            startIcon={<DeleteSweep />}
+            onClick={handleDeleteAll}
+            disabled={deleting || loading || data.length === 0}
+            sx={{ display: { xs: 'none', md: 'flex' } }}
+          >
+            Delete All
+          </Button>
+          <Button
+            variant="outlined"
+            color="error"
+            size="small"
+            startIcon={<DeleteOutline />}
+            onClick={handleDeleteSelected}
+            disabled={deleting || loading || selectedIds.length === 0}
+          >
+            Delete Selected ({selectedIds.length})
+          </Button>
           <Tooltip title={`Refresh ${lastUpdate ? `(Last: ${lastUpdate.toLocaleTimeString()})` : ''}`}>
             <IconButton onClick={fetchAttendance} color="primary" size="small">
               <Refresh />
@@ -238,6 +330,18 @@ export default function RecentAttendancePage() {
           <Table>
             <TableHead sx={{ bgcolor: theme.colors.primary.main }}>
               <TableRow>
+                <TableCell padding="checkbox" sx={{ color: '#fff' }}>
+                  <Checkbox
+                    checked={data.length > 0 && selectedIds.length === data.length}
+                    indeterminate={selectedIds.length > 0 && selectedIds.length < data.length}
+                    onChange={handleSelectAll}
+                    sx={{ 
+                      color: '#fff',
+                      '&.Mui-checked': { color: '#fff' },
+                      '&.MuiCheckbox-indeterminate': { color: '#fff' }
+                    }}
+                  />
+                </TableCell>
                 <TableCell sx={{ color: '#fff', fontWeight: 600 }}>Student</TableCell>
                 <TableCell sx={{ color: '#fff', fontWeight: 600 }}>Grade/Section</TableCell>
                 <TableCell sx={{ color: '#fff', fontWeight: 600 }}>Date</TableCell>
@@ -253,7 +357,7 @@ export default function RecentAttendancePage() {
             <TableBody>
               {data.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={10} align="center" sx={{ py: 4 }}>
+                  <TableCell colSpan={11} align="center" sx={{ py: 4 }}>
                     <Typography color="text.secondary">
                       No attendance records found for the last 7 days
                     </Typography>
@@ -262,6 +366,13 @@ export default function RecentAttendancePage() {
               ) : (
                 data.map((row) => (
                   <TableRow key={row.id} hover>
+                    {/* Checkbox */}
+                    <TableCell padding="checkbox">
+                      <Checkbox
+                        checked={selectedIds.includes(row.id)}
+                        onChange={() => handleSelectRow(row.id)}
+                      />
+                    </TableCell>
                     {/* Student */}
                     <TableCell>
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
