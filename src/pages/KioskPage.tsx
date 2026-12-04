@@ -200,6 +200,64 @@ export default function KioskPage() {
     }).catch(() => {});
   }, []);
 
+  // ── Confirm and submit attendance ─────────────────────────────────────
+  const handleConfirm = useCallback(async (scanData: string) => {
+    if (!scanData && !identifier) return;
+    const dataToUse = scanData || identifier;
+    
+    console.log('🎯 handleConfirm called with:', dataToUse);
+    console.log('📊 Data type:', typeof dataToUse);
+    console.log('📏 Data length:', dataToUse.length);
+    
+    setScanState('processing');
+
+    // Capture photo
+    const screenshot = webcamRef.current?.getScreenshot();
+    const b64 = screenshot ? screenshot.split(',')[1] : null;
+    setCapturedB64(b64);
+
+    try {
+      console.log('📤 Sending POST to /api/kiosk/scan with:', {
+        scan_method: method,
+        identifier: dataToUse,
+        kiosk_id: KIOSK_ID,
+      });
+      console.log('🔍 EXACT IDENTIFIER VALUE:', dataToUse);
+      console.log('🔍 IDENTIFIER TYPE:', typeof dataToUse);
+      console.log('🔍 IDENTIFIER LENGTH:', dataToUse.length);
+      console.log('🔍 IDENTIFIER CHAR CODES:', Array.from(dataToUse).map((c: string) => c.charCodeAt(0)).join(','));
+      
+      const { data } = await api.post('/kiosk/scan', {
+        scan_method:  method,
+        identifier:   dataToUse,
+        kiosk_id:     KIOSK_ID,
+        photo_base64: b64,
+      });
+      
+      console.log('✅ Backend response:', data);
+      setResult(data);
+      setScanState('success');
+    } catch (err: any) {
+      console.error('❌ Backend error:', err);
+      console.error('❌ Response status:', err.response?.status);
+      console.error('❌ Response data:', err.response?.data);
+      
+      if (err.response?.status === 409) {
+        setResult({
+          identifier: dataToUse,
+          student_name: err.response.data.student_name || '',
+          status: err.response.data.status
+        });
+        setErrorMsg(`Already recorded: ${err.response.data.student_name} — ${err.response.data.status}`);
+      } else if (err.response?.status === 404) {
+        setErrorMsg(`Student not found with LRN: ${dataToUse}. Please check if this student is registered.`);
+      } else {
+        setErrorMsg(err.response?.data?.error || 'Failed to record attendance');
+      }
+      setScanState('error');
+    }
+  }, [identifier, method]);
+
   // ── AUTO-START RFID & QR LISTENERS WHEN UNLOCKED ───────────────────
   // This makes RFID and QR work automatically without button clicks
   useEffect(() => {
@@ -696,64 +754,6 @@ export default function KioskPage() {
       resetAll();
     }
   }, [result]);
-
-  // ── Confirm and submit attendance ─────────────────────────────────────
-  const handleConfirm = useCallback(async (scanData: string) => {
-    if (!scanData && !identifier) return;
-    const dataToUse = scanData || identifier;
-    
-    console.log('🎯 handleConfirm called with:', dataToUse);
-    console.log('📊 Data type:', typeof dataToUse);
-    console.log('📏 Data length:', dataToUse.length);
-    
-    setScanState('processing');
-
-    // Capture photo
-    const screenshot = webcamRef.current?.getScreenshot();
-    const b64 = screenshot ? screenshot.split(',')[1] : null;
-    setCapturedB64(b64);
-
-    try {
-      console.log('📤 Sending POST to /api/kiosk/scan with:', {
-        scan_method: method,
-        identifier: dataToUse,
-        kiosk_id: KIOSK_ID,
-      });
-      console.log('🔍 EXACT IDENTIFIER VALUE:', dataToUse);
-      console.log('🔍 IDENTIFIER TYPE:', typeof dataToUse);
-      console.log('🔍 IDENTIFIER LENGTH:', dataToUse.length);
-      console.log('🔍 IDENTIFIER CHAR CODES:', Array.from(dataToUse).map((c: string) => c.charCodeAt(0)).join(','));
-      
-      const { data } = await api.post('/kiosk/scan', {
-        scan_method:  method,
-        identifier:   dataToUse,
-        kiosk_id:     KIOSK_ID,
-        photo_base64: b64,
-      });
-      
-      console.log('✅ Backend response:', data);
-      setResult(data);
-      setScanState('success');
-    } catch (err: any) {
-      console.error('❌ Backend error:', err);
-      console.error('❌ Response status:', err.response?.status);
-      console.error('❌ Response data:', err.response?.data);
-      
-      if (err.response?.status === 409) {
-        setResult({
-          identifier: dataToUse,
-          student_name: err.response.data.student_name || '',
-          status: err.response.data.status
-        });
-        setErrorMsg(`Already recorded: ${err.response.data.student_name} — ${err.response.data.status}`);
-      } else if (err.response?.status === 404) {
-        setErrorMsg(`Student not found with LRN: ${dataToUse}. Please check if this student is registered.`);
-      } else {
-        setErrorMsg(err.response?.data?.error || 'Failed to record attendance');
-      }
-      setScanState('error');
-    }
-  }, [identifier, method]);
 
   // ── Start scanning based on method ──────────────────────────────────
   const startScanning = useCallback((scanMethod: ScanMethod) => {
