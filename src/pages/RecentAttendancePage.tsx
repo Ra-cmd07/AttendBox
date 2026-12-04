@@ -264,7 +264,7 @@ export default function RecentAttendancePage() {
       >
         <Box sx={{ flex: 1 }}>
           <Typography variant="h4" sx={{ fontWeight: 600, color: theme.colors.primary.main, fontSize: { xs: '1.5rem', sm: '2rem' } }}>
-            Recent Attendance
+            Recent Scan
           </Typography>
           <Typography variant="body2" color="text.secondary">
             Last 7 days • Real-time updates via WebSocket

@@ -35,7 +35,7 @@ import StudentIDGeneratorModal from '../components/students/StudentIDGeneratorMo
 
 const NAV = [
   { id: 'dashboard',      label: 'Dashboard',       icon: <Dashboard /> },
-  { id: 'recent',         label: 'Recent Attendance', icon: <AccessTime /> },
+  { id: 'recent',         label: 'Recent Scan', icon: <AccessTime /> },
   { id: 'users',          label: 'Users',            icon: <People /> },
   { id: 'students',       label: 'Students',         icon: <School /> },
   { id: 'assignments',    label: 'Assignments',      icon: <ClassIcon /> },
