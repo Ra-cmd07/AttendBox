@@ -201,13 +201,15 @@ export default function KioskPage() {
   }, []);
 
   // ── Confirm and submit attendance ─────────────────────────────────────
-  const handleConfirm = useCallback(async (scanData: string) => {
+  const handleConfirm = useCallback(async (scanData: string, scanMethod?: string) => {
     if (!scanData && !identifier) return;
     const dataToUse = scanData || identifier;
+    const methodToUse = scanMethod || method; // Use passed method or current state
     
     console.log('🎯 handleConfirm called with:', dataToUse);
     console.log('📊 Data type:', typeof dataToUse);
     console.log('📏 Data length:', dataToUse.length);
+    console.log('🔧 Method:', methodToUse);
     
     setScanState('processing');
 
@@ -218,7 +220,7 @@ export default function KioskPage() {
 
     try {
       console.log('📤 Sending POST to /api/kiosk/scan with:', {
-        scan_method: method,
+        scan_method: methodToUse,
         identifier: dataToUse,
         kiosk_id: KIOSK_ID,
       });
@@ -228,7 +230,7 @@ export default function KioskPage() {
       console.log('🔍 IDENTIFIER CHAR CODES:', Array.from(dataToUse).map((c: string) => c.charCodeAt(0)).join(','));
       
       const { data } = await api.post('/kiosk/scan', {
-        scan_method:  method,
+        scan_method:  methodToUse,
         identifier:   dataToUse,
         kiosk_id:     KIOSK_ID,
         photo_base64: b64,
@@ -948,7 +950,7 @@ export default function KioskPage() {
           
           console.log(`📤 Submitting ${detectedMethod} attendance (keyboard mode)`);
           setIdentifier(identifierToSubmit);
-          handleConfirm(identifierToSubmit);
+          handleConfirm(identifierToSubmit, detectedMethod); // Pass detected method directly
         }
         return;
       }
