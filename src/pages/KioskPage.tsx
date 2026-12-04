@@ -272,7 +272,9 @@ export default function KioskPage() {
   // This makes RFID and QR work automatically without button clicks
   useEffect(() => {
     // Don't start if locked or already active
-    if (isLocked || autoListenersActive) return;
+    if (isLocked || autoListenersActive) {
+      return;
+    }
     
     // DON'T start if BLE is currently active/scanning
     if (method === 'BLE') {
@@ -281,6 +283,9 @@ export default function KioskPage() {
     }
     
     console.log('🚀 AUTO-START: Kiosk unlocked, activating RFID and QR auto-listeners...');
+    
+    // Mark as active immediately to prevent re-triggering
+    setAutoListenersActive(true);
     
     // Start RFID WiFi polling (auto-approve)
     console.log('💳 Starting RFID auto-polling...');
@@ -364,7 +369,6 @@ export default function KioskPage() {
       }
     }, 250);
     
-    setAutoListenersActive(true);
     console.log('✅ AUTO-START: RFID and QR auto-listeners activated!');
     
     // Cleanup on lock or unmount
@@ -375,9 +379,9 @@ export default function KioskPage() {
         clearInterval(scanIntervalRef.current);
         scanIntervalRef.current = null;
       }
-      setAutoListenersActive(false);
+      // Don't set autoListenersActive to false here - causes infinite loop
     };
-  }, [isLocked, autoListenersActive, handleConfirm]);
+  }, [isLocked, autoListenersActive, method, startRFIDPolling]);
 
   // Auto-reset after success/error
   useEffect(() => {
@@ -406,72 +410,12 @@ export default function KioskPage() {
     
     // ═══════════════════════════════════════════════════════════════════
     // RESTART QR and RFID auto-scanning after any completion
+    // Simply toggle the flag to trigger the auto-start useEffect
     // ═══════════════════════════════════════════════════════════════════
     if (!isLocked) {
       console.log('🔄 Restarting RFID and QR auto-listeners after reset...');
-      
-      // Reset the flag first so auto-start useEffect can run
+      // Toggle flag to trigger auto-start useEffect
       setAutoListenersActive(false);
-      
-      // Restart RFID polling
-      setTimeout(() => {
-        if (!isLocked) {
-          console.log('💳 Restarting RFID auto-polling...');
-          startRFIDPolling();
-        }
-      }, 500);
-      
-      // Restart QR scanning
-      setTimeout(() => {
-        if (!isLocked && !scanIntervalRef.current) {
-          console.log('📷 Restarting QR auto-scanning...');
-          setMethod('QR');
-          setScanState('scanning');
-          setAutoListenersActive(true); // Mark as active again
-          
-          scanIntervalRef.current = setInterval(() => {
-            if (!webcamRef.current) return;
-            const video = webcamRef.current.video;
-            if (!video || video.readyState !== 4) return;
-
-            const canvas = document.createElement('canvas');
-            canvas.width  = video.videoWidth;
-            canvas.height = video.videoHeight;
-            const ctx = canvas.getContext('2d');
-            if (!ctx) return;
-            ctx.drawImage(video, 0, 0);
-            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-            const code = jsQR(imageData.data, imageData.width, imageData.height);
-
-            if (code?.data) {
-              clearInterval(scanIntervalRef.current!);
-              scanIntervalRef.current = null;
-              console.log('🎯 QR Code detected!');
-              
-              let lrnToSubmit = null;
-              try {
-                const payload = JSON.parse(code.data);
-                lrnToSubmit = payload.lrn || payload.LRN || payload.student_lrn;
-              } catch {}
-              
-              if (!lrnToSubmit) {
-                const lrnMatch = code.data.match(/\b\d{9,12}\b/);
-                if (lrnMatch) lrnToSubmit = lrnMatch[0];
-              }
-              
-              if (!lrnToSubmit) {
-                lrnToSubmit = code.data.trim();
-              }
-              
-              if (lrnToSubmit) {
-                setIdentifier(lrnToSubmit);
-                setScanState('processing');
-                handleConfirm(lrnToSubmit);
-              }
-            }
-          }, 250);
-        }
-      }, 500);
     }
   };
 
