@@ -407,6 +407,7 @@ export default function KioskPage() {
     setResult(null);
     setErrorMsg('');
     setCountdown(0);
+    setMethod('QR'); // Reset method to QR for auto-scanning
     stopBLEPolling();
     stopRFIDPolling();
     
