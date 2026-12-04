@@ -261,7 +261,14 @@ export default function KioskPage() {
   // ── AUTO-START RFID & QR LISTENERS WHEN UNLOCKED ───────────────────
   // This makes RFID and QR work automatically without button clicks
   useEffect(() => {
+    // Don't start if locked or already active
     if (isLocked || autoListenersActive) return;
+    
+    // DON'T start if BLE is currently active/scanning
+    if (method === 'BLE') {
+      console.log('⏸️ BLE is active, skipping auto-start');
+      return;
+    }
     
     console.log('🚀 AUTO-START: Kiosk unlocked, activating RFID and QR auto-listeners...');
     
@@ -562,12 +569,12 @@ export default function KioskPage() {
     stopRFIDPolling();
     console.log('   ⏹️  RFID WiFi polling stopped');
     
-    // Mark auto-listeners as inactive
-    setAutoListenersActive(false);
-    console.log('   ✅ Auto-listeners marked inactive (will restart after BLE)');
+    // DON'T change autoListenersActive here - it will trigger useEffect!
+    // Just set method to BLE - the useEffect checks method state
+    console.log('   ✅ Switched to BLE mode (auto-restart after completion)');
     
+    setMethod('BLE'); // This tells useEffect to skip auto-start
     setScanState('scanning');
-    setMethod('BLE');
     
     // Step 1: Ensure camera is ready and capture photo FIRST (before scan)
     console.log('📸 Step 1: Capturing photo from webcam...');
