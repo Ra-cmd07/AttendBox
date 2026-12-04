@@ -235,7 +235,17 @@ export default function KioskPage() {
       });
       
       console.log('✅ Backend response:', data);
-      setResult(data);
+      
+      // Format result to match BLE structure for consistent UI
+      setResult({
+        identifier: dataToUse,
+        student_name: data.student_name,
+        status: data.status,
+        session: data.session || 'Recorded',
+        photo_path: data.photo_path,
+        attendanceId: data.attendanceId,
+      });
+      
       setScanState('success');
     } catch (err: any) {
       console.error('❌ Backend error:', err);
