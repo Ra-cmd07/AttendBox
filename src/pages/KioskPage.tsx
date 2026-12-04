@@ -576,6 +576,15 @@ export default function KioskPage() {
     setMethod('BLE'); // This tells useEffect to skip auto-start
     setScanState('scanning');
     
+    // ═══════════════════════════════════════════════════════════════════
+    // FRONTEND TIMEOUT: If backend doesn't respond in 65 seconds, show error
+    // ═══════════════════════════════════════════════════════════════════
+    const timeoutId = setTimeout(() => {
+      console.warn('⏱️ BLE scan timeout (65s) - No response from backend');
+      setErrorMsg('BLE scan timeout. Please try again.');
+      setScanState('error');
+    }, 65000); // 65 seconds (5s longer than backend timeout)
+    
     // Step 1: Ensure camera is ready and capture photo FIRST (before scan)
     console.log('📸 Step 1: Capturing photo from webcam...');
     
@@ -615,6 +624,9 @@ export default function KioskPage() {
         photo_base64: b64, // Send photo with scan request
       });
       
+      // Clear timeout on successful response
+      clearTimeout(timeoutId);
+      
       const data = response.data;
       console.log('✅ BLE scan response:', data);
       
@@ -647,6 +659,9 @@ export default function KioskPage() {
         setScanState('error');
       }
     } catch (err: any) {
+      // Clear timeout on error response
+      clearTimeout(timeoutId);
+      
       console.error('❌ BLE scan error:', err);
       if (err.response?.status === 404) {
         setErrorMsg('No BLE token detected. Please bring device closer.');
