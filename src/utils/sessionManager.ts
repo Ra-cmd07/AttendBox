@@ -6,7 +6,7 @@
 import api from '../api/client';
 
 const SESSION_TIMEOUT_MINUTES = parseInt(import.meta.env.VITE_SESSION_TIMEOUT_MINUTES || '120');
-const SESSION_CHECK_INTERVAL = 5 * 60 * 1000; // Check every 5 minutes
+const SESSION_CHECK_INTERVAL = 15 * 60 * 1000; // Check every 15 minutes
 const ACTIVITY_EVENTS = ['mousedown', 'keydown', 'scroll', 'touchstart'];
 
 class SessionManager {
