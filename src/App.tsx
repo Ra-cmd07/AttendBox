@@ -1,5 +1,7 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
+import { GoogleReCaptchaProvider } from 'react-google-recaptcha-v3';
 import { useAuth } from './context/AuthContext';
+import { sessionManager } from './utils/sessionManager';
 import type { UserRole } from './types';
 import LoginPage           from './pages/LoginPage';
 import AdminDashboardPage  from './pages/AdminDashboardPage';
@@ -12,10 +14,24 @@ import StudentRegistrationPage from './pages/StudentRegistrationPage';
 import LocationTrackingPage from './pages/LocationTrackingPage';
 import KioskPage           from './pages/KioskPage';
 import SchoolSettingsPage  from './pages/SchoolSettingsPage';
+import { useEffect } from 'react';
 
 // ─── Route guard — redirects to login if not authed ───────────────────
 function PrivateRoute({ children }: { children: React.ReactNode }) {
   const { isAuthed } = useAuth();
+  
+  // Initialize session manager for authenticated users
+  useEffect(() => {
+    if (isAuthed) {
+      sessionManager.startMonitoring();
+    }
+    return () => {
+      if (isAuthed) {
+        sessionManager.stopMonitoring();
+      }
+    };
+  }, [isAuthed]);
+  
   return isAuthed ? <>{children}</> : <Navigate to="/login" replace />;
 }
 
@@ -48,52 +64,56 @@ function RootRedirect() {
 }
 
 export default function App() {
+  const reCaptchaKey = import.meta.env.VITE_RECAPTCHA_SITE_KEY;
+
   return (
-    <Routes>
-      {/* Public */}
-      <Route path="/login"   element={<LoginPage />} />
-      <Route path="/kiosk"   element={<KioskPage />} />
+    <GoogleReCaptchaProvider reCaptchaKey={reCaptchaKey}>
+      <Routes>
+        {/* Public */}
+        <Route path="/login"   element={<LoginPage />} />
+        <Route path="/kiosk"   element={<KioskPage />} />
 
-      {/* Role-based dashboards */}
-      <Route path="/admin" element={
-        <RoleRoute role="admin"><AdminDashboardPage /></RoleRoute>
-      } />
-      <Route path="/teacher" element={
-        <RoleRoute role="teacher"><TeacherDashboardPage /></RoleRoute>
-      } />
-      <Route path="/parent" element={
-        <RoleRoute role="parent"><ParentDashboardPage /></RoleRoute>
-      } />
-      <Route path="/student-portal" element={
-        <RoleRoute role="student"><StudentPortalPage /></RoleRoute>
-      } />
+        {/* Role-based dashboards */}
+        <Route path="/admin" element={
+          <RoleRoute role="admin"><AdminDashboardPage /></RoleRoute>
+        } />
+        <Route path="/teacher" element={
+          <RoleRoute role="teacher"><TeacherDashboardPage /></RoleRoute>
+        } />
+        <Route path="/parent" element={
+          <RoleRoute role="parent"><ParentDashboardPage /></RoleRoute>
+        } />
+        <Route path="/student-portal" element={
+          <RoleRoute role="student"><StudentPortalPage /></RoleRoute>
+        } />
 
-      {/* Legacy teacher routes (backwards compat) */}
-      <Route path="/dashboard" element={
-        <PrivateRoute><DashboardPage /></PrivateRoute>
-      } />
-      <Route path="/students" element={
-        <PrivateRoute><StudentsPage /></PrivateRoute>
-      } />
-      
-      {/* Admin student registration */}
-      <Route path="/admin/students/register" element={
-        <RoleRoute role="admin"><StudentRegistrationPage /></RoleRoute>
-      } />
+        {/* Legacy teacher routes (backwards compat) */}
+        <Route path="/dashboard" element={
+          <PrivateRoute><DashboardPage /></PrivateRoute>
+        } />
+        <Route path="/students" element={
+          <PrivateRoute><StudentsPage /></PrivateRoute>
+        } />
+        
+        {/* Admin student registration */}
+        <Route path="/admin/students/register" element={
+          <RoleRoute role="admin"><StudentRegistrationPage /></RoleRoute>
+        } />
 
-      {/* Admin school settings */}
-      <Route path="/admin/school-settings" element={
-        <RoleRoute role="admin"><SchoolSettingsPage /></RoleRoute>
-      } />
+        {/* Admin school settings */}
+        <Route path="/admin/school-settings" element={
+          <RoleRoute role="admin"><SchoolSettingsPage /></RoleRoute>
+        } />
 
-      {/* Location Tracking (Admin & Teacher) */}
-      <Route path="/location-tracking" element={
-        <RoleRoute role={['admin', 'teacher']}><LocationTrackingPage /></RoleRoute>
-      } />
+        {/* Location Tracking (Admin & Teacher) */}
+        <Route path="/location-tracking" element={
+          <RoleRoute role={['admin', 'teacher']}><LocationTrackingPage /></RoleRoute>
+        } />
 
-      {/* Root redirect */}
-      <Route path="/" element={<RootRedirect />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+        {/* Root redirect */}
+        <Route path="/" element={<RootRedirect />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </GoogleReCaptchaProvider>
   );
 }
