@@ -38,6 +38,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setToken(null);
     setUser(null);
     localStorage.removeItem('authToken');
+    localStorage.removeItem('sessionToken'); // Clear session token
     localStorage.removeItem('attUser');
     localStorage.removeItem('teacherId');
     localStorage.removeItem('teacherName');

@@ -69,10 +69,8 @@ export default function OTPInput({
       inputRefs.current[index + 1]?.focus();
     }
 
-    // Auto-submit when all 6 digits entered
-    if (value && index === 5 && newOtp.every(digit => digit !== '')) {
-      onSubmit(newOtp.join(''));
-    }
+    // DISABLED AUTO-SUBMIT - User must click "Verify OTP" button
+    // This prevents crash when OTP is invalid
   };
 
   // Handle backspace
@@ -92,7 +90,7 @@ export default function OTPInput({
       const digits = pastedData.split('');
       setOtp(digits);
       inputRefs.current[5]?.focus();
-      onSubmit(pastedData);
+      // DISABLED AUTO-SUBMIT - User must click "Verify OTP" button
     }
   };
 

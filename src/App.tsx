@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { GoogleReCaptchaProvider } from 'react-google-recaptcha-v3';
 import { useAuth } from './context/AuthContext';
@@ -14,7 +15,6 @@ import StudentRegistrationPage from './pages/StudentRegistrationPage';
 import LocationTrackingPage from './pages/LocationTrackingPage';
 import KioskPage           from './pages/KioskPage';
 import SchoolSettingsPage  from './pages/SchoolSettingsPage';
-import { useEffect } from 'react';
 
 // ─── Route guard — redirects to login if not authed ───────────────────
 function PrivateRoute({ children }: { children: React.ReactNode }) {
@@ -23,11 +23,14 @@ function PrivateRoute({ children }: { children: React.ReactNode }) {
   // Initialize session manager for authenticated users
   useEffect(() => {
     if (isAuthed) {
-      sessionManager.startMonitoring();
+      sessionManager.init(() => {
+        // Session expired callback - handled by auth context
+        window.location.href = '/login';
+      });
     }
     return () => {
       if (isAuthed) {
-        sessionManager.stopMonitoring();
+        sessionManager.cleanup();
       }
     };
   }, [isAuthed]);
@@ -64,7 +67,7 @@ function RootRedirect() {
 }
 
 export default function App() {
-  const reCaptchaKey = import.meta.env.VITE_RECAPTCHA_SITE_KEY;
+  const reCaptchaKey = import.meta.env.VITE_RECAPTCHA_SITE_KEY as string;
 
   return (
     <GoogleReCaptchaProvider reCaptchaKey={reCaptchaKey}>
