@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Box, Paper, TextField, Button, Typography,
   Alert, CircularProgress, InputAdornment, IconButton,
 } from '@mui/material';
 import { Visibility, VisibilityOff, School } from '@mui/icons-material';
-import { useGoogleReCaptcha } from 'react-google-recaptcha-v3';
+import ReCAPTCHA from 'react-google-recaptcha';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/client';
 import { sessionManager } from '../utils/sessionManager';
@@ -23,13 +23,14 @@ const ROLE_REDIRECT: Record<UserRole, string> = {
 export default function LoginPage() {
   const navigate = useNavigate();
   const { login } = useAuth();
-  const { executeRecaptcha } = useGoogleReCaptcha();
+  const recaptchaRef = useRef<ReCAPTCHA>(null);
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPw,   setShowPw]   = useState(false);
   const [loading,  setLoading]  = useState(false);
   const [error,    setError]    = useState('');
+  const [recaptchaToken, setRecaptchaToken] = useState<string | null>(null);
   
   // 2-step flow state
   const [step, setStep] = useState<'login' | 'otp'>('login');
@@ -37,26 +38,24 @@ export default function LoginPage() {
   const [userEmail, setUserEmail] = useState('');
   const [sessionMessage, setSessionMessage] = useState('');
 
+  const handleRecaptchaChange = (token: string | null) => {
+    setRecaptchaToken(token);
+    if (token) {
+      console.log('✅ reCAPTCHA verified');
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError('');
 
     try {
-      // Get reCAPTCHA token (optional for testing)
-      let recaptchaToken = '';
-      
-      if (executeRecaptcha) {
-        try {
-          recaptchaToken = await executeRecaptcha('login');
-          console.log('✅ reCAPTCHA token generated');
-        } catch (error) {
-          console.warn('⚠️ reCAPTCHA failed, proceeding without it:', error);
-          recaptchaToken = 'SKIP_RECAPTCHA_FOR_TESTING'; // Dummy token
-        }
-      } else {
-        console.warn('⚠️ reCAPTCHA not loaded, proceeding without it');
-        recaptchaToken = 'SKIP_RECAPTCHA_FOR_TESTING'; // Dummy token
+      // Check if reCAPTCHA is completed
+      if (!recaptchaToken) {
+        setError('Please complete the reCAPTCHA verification');
+        setLoading(false);
+        return;
       }
 
       // Step 1: Login with credentials + reCAPTCHA
@@ -86,6 +85,12 @@ export default function LoginPage() {
       console.error('Login error:', err);
       console.error('Error response:', err.response);
       setError(err.response?.data?.error || err.message || 'Login failed. Please try again.');
+      
+      // Reset reCAPTCHA on error
+      if (recaptchaRef.current) {
+        recaptchaRef.current.reset();
+        setRecaptchaToken(null);
+      }
     } finally {
       setLoading(false);
     }
@@ -287,12 +292,22 @@ export default function LoginPage() {
                 }}
               />
 
+              {/* reCAPTCHA v2 Checkbox */}
+              <Box sx={{ mt: 3, display: 'flex', justifyContent: 'center' }}>
+                <ReCAPTCHA
+                  ref={recaptchaRef}
+                  sitekey={import.meta.env.VITE_RECAPTCHA_SITE_KEY}
+                  onChange={handleRecaptchaChange}
+                  theme="light"
+                />
+              </Box>
+
               <Button
                 type="submit" 
                 variant="contained"
                 fullWidth 
                 size="large" 
-                disabled={loading}
+                disabled={loading || !recaptchaToken}
                 sx={{
                   ...theme.components.button.primary,
                   mt: 3, 

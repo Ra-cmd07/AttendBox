@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
-import { GoogleReCaptchaProvider } from 'react-google-recaptcha-v3';
 import { useAuth } from './context/AuthContext';
 import { sessionManager } from './utils/sessionManager';
 import type { UserRole } from './types';
@@ -67,17 +66,14 @@ function RootRedirect() {
 }
 
 export default function App() {
-  const reCaptchaKey = import.meta.env.VITE_RECAPTCHA_SITE_KEY as string;
-
   return (
-    <GoogleReCaptchaProvider reCaptchaKey={reCaptchaKey}>
-      <Routes>
-        {/* Public */}
-        <Route path="/login"   element={<LoginPage />} />
-        <Route path="/kiosk"   element={<KioskPage />} />
+    <Routes>
+      {/* Public */}
+      <Route path="/login"   element={<LoginPage />} />
+      <Route path="/kiosk"   element={<KioskPage />} />
 
-        {/* Role-based dashboards */}
-        <Route path="/admin" element={
+      {/* Role-based dashboards */}
+      <Route path="/admin" element={
           <RoleRoute role="admin"><AdminDashboardPage /></RoleRoute>
         } />
         <Route path="/teacher" element={
@@ -117,6 +113,5 @@ export default function App() {
         <Route path="/" element={<RootRedirect />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-    </GoogleReCaptchaProvider>
   );
 }
